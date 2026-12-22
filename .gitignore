@@ -41,3 +41,4 @@ Desktop.ini
 
 # Archivos de datos locales
 *.log
+itq_backend/storage/payment_receipts/

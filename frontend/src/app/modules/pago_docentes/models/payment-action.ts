@@ -1,1 +1,1 @@
-export type PaymentActionType = 'ready' | 'approval' | 'paid';
+export type PaymentActionType = 'ready' | 'approval' | 'reject' | 'paid';

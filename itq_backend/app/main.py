@@ -16,6 +16,7 @@ from app.core.celery import celery_app  # noqa: F401  (se inicializa con la app)
 from app.middleware.exceptions import register_exception_handlers
 from app.modules.core.routers import core as core_router
 from app.modules.documentos.routers import documentos as documentos_router
+from app.modules.pagos_docentes import router as pagos_docentes_router
 from app.routers import auth, graduacion
 
 
@@ -28,10 +29,10 @@ async def lifespan(app: FastAPI):
     En el shutdown se liberan los recursos.
     """
     # ── Startup ──
-    print(f"🚀  {settings.APP_NAME} v{settings.APP_VERSION} iniciando...")
+    print(f"{settings.APP_NAME} v{settings.APP_VERSION} iniciando...")
     yield
     # ── Shutdown ──
-    print(f"🛑  {settings.APP_NAME} cerrándose...")
+    print(f"{settings.APP_NAME} cerrándose...")
 
 
 # ─── Aplicación FastAPI ───────────────────────────────────────────────────────
@@ -47,10 +48,10 @@ app = FastAPI(
 
 
 # ─── CORS ─────────────────────────────────────────────────────────────────────
-# En producción, reemplaza ["*"] con los orígenes permitidos específicos.
+# Orígenes desde CORS_ORIGINS (config.py); nunca "*".
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],           # ← Ajustar en producción
+    allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -65,6 +66,7 @@ app.include_router(auth.router, prefix=API_V1_PREFIX)
 app.include_router(core_router.router, prefix=API_V1_PREFIX)
 app.include_router(documentos_router.router, prefix=API_V1_PREFIX)
 app.include_router(graduacion.router, prefix=API_V1_PREFIX)
+app.include_router(pagos_docentes_router.router, prefix=API_V1_PREFIX)
 
 # ─── Manejadores de excepciones globales ───────────────────────────────────────
 register_exception_handlers(app)

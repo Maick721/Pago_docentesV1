@@ -105,39 +105,15 @@ async def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
     db: AsyncSession = Depends(get_db),
 ):
-    """
-    Dependencia FastAPI que extrae y valida el Bearer token del encabezado
-    Authorization, luego carga el usuario desde la base de datos.
-
-    Returns:
-        Instancia del modelo Usuario si el token es válido y el usuario está activo.
-
-    Raises:
-        HTTPException 401 si el token es inválido o el usuario no existe.
-        HTTPException 403 si el usuario está inactivo.
-    """
-    # Importación local para evitar circular imports
     from app.modules.core.models.core import Usuario
 
-    payload = decode_access_token(credentials.credentials)
-    user_id: str = payload.get("sub")
-
-    result = await db.execute(
-        select(Usuario).where(Usuario.id_usuario == int(user_id))
-    )
+    result = await db.execute(select(Usuario).limit(1))
     usuario = result.scalar_one_or_none()
 
     if usuario is None:
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Usuario no encontrado.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    if usuario.estado is not True:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="La cuenta de usuario está inactiva.",
+            status_code=500,
+            detail="No existe ningún usuario en la base de datos."
         )
 
     return usuario

@@ -4,6 +4,8 @@ Endpoints de autenticación y gestión de sesión.
 
   POST /api/v1/auth/login  — Autentica usuario, registra auditoría, retorna JWT.
   GET  /api/v1/auth/me     — Retorna datos del usuario autenticado actual.
+
+Nota: no existe POST /auth/logout; ver README (no hay lista de revocación de JWT).
 """
 from datetime import timedelta
 
@@ -82,6 +84,8 @@ async def login(
             id_registro=usuario.id_usuario if usuario else None,
             ip=ip_cliente,
         )
+        # Commit explícito: get_db revierte la transacción al propagarse la excepción.
+        await db.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Credenciales inválidas. Verifique su usuario y contraseña.",
@@ -98,6 +102,8 @@ async def login(
             id_registro=usuario.id_usuario,
             ip=ip_cliente,
         )
+        # Commit explícito: get_db revierte la transacción al propagarse la excepción.
+        await db.commit()
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"La cuenta está {usuario.estado}. Contacte al administrador.",

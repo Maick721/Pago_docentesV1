@@ -1,8 +1,27 @@
 import { Routes } from '@angular/router';
 
-import { PagoDocentesPage } from './modules/pago_docentes/pago-docentes.page';
+import { authGuard, paymentAccessGuard } from './core/auth/auth.guard';
 
 export const routes: Routes = [
-  { path: '', component: PagoDocentesPage },
+  {
+    path: 'login',
+    loadComponent: () =>
+      import('./core/auth/login.page').then((module) => module.LoginPage),
+  },
+  {
+    path: 'sin-acceso',
+    loadComponent: () =>
+      import('./core/auth/access-denied.page').then(
+        (module) => module.AccessDeniedPage,
+      ),
+  },
+  {
+    path: '',
+    loadComponent: () =>
+      import('./modules/pago_docentes/pago-docentes.page').then(
+        (module) => module.PagoDocentesPage,
+      ),
+    canActivate: [authGuard, paymentAccessGuard],
+  },
   { path: '**', redirectTo: '' },
 ];

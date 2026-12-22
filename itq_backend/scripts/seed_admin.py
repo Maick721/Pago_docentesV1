@@ -7,6 +7,7 @@ Uso:
     python -m scripts.seed_admin
 """
 import asyncio
+import getpass
 import sys
 import os
 
@@ -21,6 +22,13 @@ from app.modules.core.models.core import Rol, Usuario, UsuarioRol
 
 
 async def seed_admin():
+    password = getpass.getpass("Contraseña inicial de admin (mínimo 12 caracteres): ")
+    confirmation = getpass.getpass("Confirma la contraseña: ")
+    if len(password) < 12:
+        raise SystemExit("La contraseña debe tener al menos 12 caracteres.")
+    if password != confirmation:
+        raise SystemExit("Las contraseñas no coinciden.")
+
     async with AsyncSessionLocal() as db:
         # Verificar si ya existe el admin
         result = await db.execute(
@@ -30,14 +38,14 @@ async def seed_admin():
 
         if admin:
             print("⚠️  El usuario 'admin' ya existe. Actualizando contraseña...")
-            admin.contrasena_hash = hash_password("Admin@ITQ2026")
+            admin.contrasena_hash = hash_password(password)
             db.add(admin)
         else:
             print("✅  Creando usuario administrador inicial...")
             admin = Usuario(
                 nombre_usuario="admin",
                 correo_institucional="admin@itq.edu.ec",
-                contrasena_hash=hash_password("Admin@ITQ2026"),
+                contrasena_hash=hash_password(password),
                 estado="activo",
             )
             db.add(admin)
@@ -61,8 +69,7 @@ async def seed_admin():
                 print("⚠️  Rol 'administrador' no encontrado. Crea los roles primero.")
 
         await db.commit()
-        print(f"✅  Usuario admin listo. Contraseña: Admin@ITQ2026")
-        print(f"    ⚠️  Cambia la contraseña inmediatamente en producción.")
+        print("✅  Usuario admin listo. Guarda la contraseña en un gestor seguro.")
 
 
 if __name__ == "__main__":

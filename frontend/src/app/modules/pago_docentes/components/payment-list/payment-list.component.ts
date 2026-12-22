@@ -2,7 +2,7 @@ import { Component, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import type { PaymentActionType } from '../../models/payment-action';
-import type { PaymentHistory, PaymentStatus, TeacherPayment } from '../../models/payment.models';
+import type { PaymentStatus, TeacherPayment } from '../../models/payment.models';
 
 @Component({
   selector: 'app-payment-list',
@@ -16,13 +16,19 @@ export class PaymentListComponent {
   readonly total = input.required<number>();
   readonly page = input.required<number>();
   readonly pageSize = input.required<number>();
-  readonly expandedHistory = input<number | null>(null);
-  readonly expandedDetails = input<number | null>(null);
-  readonly history = input<PaymentHistory[]>([]);
   readonly actionRequested = output<{ payment: TeacherPayment; action: PaymentActionType }>();
-  readonly historyToggled = output<TeacherPayment>();
-  readonly detailsToggled = output<TeacherPayment>();
+  readonly editRequested = output<TeacherPayment>();
+  readonly deleteRequested = output<TeacherPayment>();
+  readonly receiptRequested = output<TeacherPayment>();
+  readonly historyRequested = output<TeacherPayment>();
+  readonly detailsRequested = output<TeacherPayment>();
   readonly pageChanged = output<number>();
+  readonly canEditModules = input.required<boolean>();
+  readonly canDeleteModules = input.required<boolean>();
+  readonly canMarkReady = input.required<boolean>();
+  readonly canApprovePayments = input.required<boolean>();
+  readonly canRejectPayments = input.required<boolean>();
+  readonly canCompletePayments = input.required<boolean>();
 
   private readonly statusLabels: Record<PaymentStatus, string> = {
     borrador: 'Borrador',
@@ -45,10 +51,4 @@ export class PaymentListComponent {
     return new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(Number(amount));
   }
 
-  formatDate(value: string): string {
-    return new Intl.DateTimeFormat('es-EC', {
-      dateStyle: 'short',
-      timeStyle: 'short',
-    }).format(new Date(value));
-  }
 }

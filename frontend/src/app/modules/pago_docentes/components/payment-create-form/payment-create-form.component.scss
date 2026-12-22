@@ -43,6 +43,89 @@
   width: 100%;
 }
 
+.model-selector {
+  grid-column: 1 / -1;
+  margin: 0 0 18px;
+  padding: 0;
+  border: 0;
+}
+
+.model-selector legend {
+  margin-bottom: 10px;
+  color: var(--itq-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.model-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.model-option {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: center;
+  gap: 12px;
+  min-height: 82px;
+  padding: 14px 16px;
+  border: 1px solid #ddd5d6;
+  border-radius: 14px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color .2s, box-shadow .2s, background .2s, transform .2s;
+}
+
+.model-option:hover {
+  border-color: #e48a96;
+  transform: translateY(-1px);
+}
+
+.model-option.selected {
+  border: 2px solid var(--itq-red);
+  background: #fff7f8;
+  box-shadow: 0 8px 18px rgb(227 30 54 / 10%);
+}
+
+.model-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.model-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 12px;
+  background: #f1eeee;
+  color: var(--itq-red);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.model-option.selected .model-icon {
+  background: var(--itq-red);
+  color: #fff;
+}
+
+.model-option strong,
+.model-option small {
+  display: block;
+}
+
+.model-option strong {
+  margin-bottom: 4px;
+  color: var(--itq-ink);
+}
+
+.model-option small {
+  color: #747474;
+  line-height: 1.35;
+}
+
 .form-actions {
   display: flex;
   grid-column: 1 / -1;
@@ -73,6 +156,30 @@
   border-left: 3px solid var(--itq-red);
 }
 
+.form-validation-summary {
+  grid-column: 1 / -1;
+  margin-bottom: 12px;
+  padding: 14px 18px;
+  color: #8e1426;
+  background: #fff0f2;
+  border: 1px solid #e48a96;
+  border-radius: 10px;
+}
+
+.form-validation-summary ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+
+.form-validation-summary button {
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 @media (max-width: 900px) {
   .payment-form {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -81,6 +188,10 @@
 
 @media (max-width: 600px) {
   .payment-form {
+    grid-template-columns: 1fr;
+  }
+
+  .model-options {
     grid-template-columns: 1fr;
   }
 

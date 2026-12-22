@@ -47,9 +47,9 @@ try {
 
     Invoke-CheckedCommand "py" @("-$PythonVersion", "--version")
     Copy-ExampleIfMissing ".env.example" ".env"
-    Copy-ExampleIfMissing "backend\.env.example" "backend\.env"
+    Copy-ExampleIfMissing "itq_backend\.env.example" "itq_backend\.env"
 
-    $backendEnvironment = Get-Content "backend\.env" -Raw
+    $backendEnvironment = Get-Content "itq_backend\.env" -Raw
     if ($backendEnvironment -match "(?m)^SECRET_KEY=(replace_with_a_secure_random_value)?\s*$") {
         $secretKey = (& py "-$PythonVersion" -c "import secrets; print(secrets.token_urlsafe(48))").Trim()
         if ($LASTEXITCODE -ne 0 -or -not $secretKey) {
@@ -60,8 +60,8 @@ try {
             "(?m)^SECRET_KEY=.*$",
             "SECRET_KEY=$secretKey"
         )
-        Set-Content "backend\.env" $backendEnvironment -NoNewline
-        Write-Host "Se generó una SECRET_KEY local. No compartas backend\.env."
+        Set-Content "itq_backend\.env" $backendEnvironment -NoNewline
+        Write-Host "Se generó una SECRET_KEY local. No compartas itq_backend\.env."
     }
 
     if (-not (Test-Path $pythonExecutable)) {
@@ -73,7 +73,7 @@ try {
     }
 
     Invoke-CheckedCommand $pythonExecutable @("-m", "pip", "install", "--upgrade", "pip")
-    Invoke-CheckedCommand $pythonExecutable @("-m", "pip", "install", "-r", "backend\requirements-dev.txt")
+    Invoke-CheckedCommand $pythonExecutable @("-m", "pip", "install", "-r", "itq_backend\requirements-dev.txt")
     Invoke-CheckedCommand "npm.cmd" @("--prefix", "frontend", "ci")
 
     $currentUserPath = [Environment]::GetEnvironmentVariable("Path", "User")

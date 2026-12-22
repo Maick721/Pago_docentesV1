@@ -4,7 +4,7 @@ DTOs Pydantic v2 para el módulo Core: Personas, Usuarios, Roles, catálogos aca
 """
 from datetime import datetime
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 # ─── Persona ─────────────────────────────────────────────────────────────────
@@ -32,6 +32,22 @@ class PersonaOut(PersonaBase):
 
 # ─── Rol ─────────────────────────────────────────────────────────────────────
 
+class RolCreate(BaseModel):
+    """DTO para crear un rol."""
+    nombre: str = Field(..., min_length=3, max_length=100)
+    descripcion: str | None = Field(None, max_length=5000)
+    estado: str = Field(default="activo", max_length=20)
+
+
+class RolUpdate(BaseModel):
+    """DTO para editar un rol (campos opcionales)."""
+    model_config = ConfigDict(extra="forbid")
+
+    nombre: str | None = Field(None, min_length=3, max_length=100)
+    descripcion: str | None = Field(None, max_length=5000)
+    estado: str | None = Field(None, max_length=20)
+
+
 class RolOut(BaseModel):
     """DTO de respuesta con datos de un rol."""
     id_rol: int
@@ -54,6 +70,33 @@ class UsuarioCreate(UsuarioBase):
     """DTO para crear un nuevo usuario."""
     id_persona: int | None = None
     contrasena: str = Field(..., min_length=8, description="Contraseña en texto plano.")
+    roles: list[int] = Field(default_factory=list, description="IDs de roles a asignar.")
+
+
+class UsuarioUpdate(BaseModel):
+    """
+    DTO para editar un usuario. La contraseña NO se cambia por aquí
+    (extra="forbid" rechaza el campo con 422); usar /cambiar-password.
+    Si se envía `roles`, reemplaza el conjunto de roles activos del usuario.
+    """
+    model_config = ConfigDict(extra="forbid")
+
+    nombre_usuario: str | None = Field(None, min_length=3, max_length=100)
+    correo_institucional: str | None = Field(None, max_length=255)
+    estado: str | None = Field(None, max_length=20)
+    id_persona: int | None = None
+    roles: list[int] | None = None
+
+
+class CambiarPasswordIn(BaseModel):
+    """DTO para que un usuario cambie su propia contraseña."""
+    contrasena_actual: str = Field(..., min_length=1)
+    contrasena_nueva: str = Field(..., min_length=8)
+
+
+class AsignarRolIn(BaseModel):
+    """DTO para asignar un rol a un usuario."""
+    id_rol: int
 
 
 class UsuarioRolOut(BaseModel):
@@ -89,6 +132,7 @@ class UsuarioListOut(BaseModel):
 class PermisoBase(BaseModel):
     nombre: str = Field(..., min_length=1, max_length=100)
     descripcion: str | None = Field(None, max_length=5000)
+    modulo: str | None = Field(None, max_length=100, description="Módulo RBAC, p. ej. 'core'.")
     accion: str | None = Field(None, max_length=100)
     estado: bool = Field(default=True)
 
@@ -314,3 +358,58 @@ class AcademicParallelOut(AcademicParallelBase):
     id_parallel: int
 
     model_config = {"from_attributes": True}
+
+
+# ─── Búsqueda centralizada (RF-CORE-03) ────────────────────────────────────────
+
+class BusquedaItem(BaseModel):
+    tipo: str = Field(..., description="'persona' o 'usuario'.")
+    id: int
+    titulo: str
+    detalle: str | None = None
+
+
+class BusquedaOut(BaseModel):
+    total: int
+    skip: int
+    limit: int
+    items: list[BusquedaItem]
+
+
+# ─── Notificaciones (RF-CORE-06) ───────────────────────────────────────────────
+
+class NotificacionCreate(BaseModel):
+    id_destinatario: int
+    tipo: str = Field(..., min_length=1, max_length=50)
+    mensaje: str = Field(..., min_length=1)
+    enviar_correo: bool = Field(
+        default=False, description="Si es true, encola un correo al correo institucional del destinatario."
+    )
+
+
+class NotificacionOut(BaseModel):
+    id_notificacion: int
+    id_destinatario: int
+    tipo: str
+    mensaje: str
+    leida: bool
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+# ─── Reportes (RF-CORE-08) ─────────────────────────────────────────────────────
+
+class ReporteUsuarioItem(BaseModel):
+    id_usuario: int
+    nombre_usuario: str
+    correo_institucional: str
+    estado: str
+    fecha_creacion: datetime | None = None
+
+    model_config = {"from_attributes": True}
+
+
+class ReporteUsuariosOut(BaseModel):
+    total: int
+    usuarios: list[ReporteUsuarioItem]

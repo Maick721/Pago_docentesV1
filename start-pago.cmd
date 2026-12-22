@@ -1,6 +1,6 @@
 @echo off
 setlocal
-pushd "%~dp0backend"
+pushd "%~dp0itq_backend"
 if not exist "..\.venv\Scripts\python.exe" (
   echo No existe el entorno Python. Ejecuta primero scripts\setup.ps1 desde la raiz del repositorio.
   popd

@@ -87,6 +87,11 @@ td strong {
   background: #050505;
 }
 
+.status-anulado {
+  background: #f1e6e8;
+  color: #6b2430;
+}
+
 .overdue-row {
   background: #fff7f8;
 }
@@ -115,26 +120,6 @@ td strong {
   transform: translateY(-2px);
 }
 
-.history-row td {
-  padding: 18px;
-  background: #f8f5f5;
-}
-
-.payment-details {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 9px 18px;
-  margin-top: 14px;
-}
-
-.payment-details b {
-  color: var(--itq-ink);
-}
-
-.details-wide {
-  grid-column: 1 / -1;
-}
-
 .pagination {
   display: flex;
   align-items: center;
@@ -143,22 +128,6 @@ td strong {
   padding-top: 14px;
   color: #5c5c5c;
   font-size: 13px;
-}
-
-.history-list {
-  margin: 12px 0 0;
-  padding-left: 20px;
-}
-
-.history-list li {
-  margin: 8px 0;
-  color: #35445a;
-}
-
-.history-list small {
-  display: block;
-  margin-top: 3px;
-  color: #73839a;
 }
 
 .loading-state,
@@ -208,22 +177,10 @@ td strong {
   }
 }
 
-@media (max-width: 900px) {
-  .payment-details {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   tbody tr,
   .row-actions button {
     animation: none;
     transition: none;
-  }
-}
-
-@media (max-width: 600px) {
-  .payment-details {
-    grid-template-columns: 1fr;
   }
 }

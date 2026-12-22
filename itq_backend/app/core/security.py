@@ -1,16 +1,18 @@
 """
 app/core/security.py
 Utilidades de seguridad: hashing de contraseñas, generación y validación de JWT,
-y dependencia FastAPI para obtener el usuario autenticado actual.
+dependencia FastAPI para obtener el usuario autenticado actual y control de
+acceso basado en roles/permisos (RBAC) con `require_permission`.
 """
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 from passlib.context import CryptContext
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -20,7 +22,11 @@ from app.core.database import get_db
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 # ─── Esquema Bearer para Swagger UI ──────────────────────────────────────────
-bearer_scheme = HTTPBearer()
+# auto_error=False: sin token respondemos 401 (no el 403 por defecto de HTTPBearer).
+bearer_scheme = HTTPBearer(auto_error=False)
+
+# Rol que pasa cualquier chequeo de permisos sin consultar core.permisos.
+ROL_ADMINISTRADOR = "administrador"
 
 
 # ─── Contraseñas ─────────────────────────────────────────────────────────────
@@ -84,7 +90,7 @@ def decode_access_token(token: str) -> dict[str, Any]:
             token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
         )
         sub: str | None = payload.get("sub")
-        if sub is None:
+        if sub is None or not str(sub).isdigit():
             raise credentials_exception
         return payload
     except JWTError:
@@ -93,7 +99,7 @@ def decode_access_token(token: str) -> dict[str, Any]:
 
 # ─── Dependencia: usuario actual ─────────────────────────────────────────────
 async def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -109,6 +115,13 @@ async def get_current_user(
     """
     # Importación local para evitar circular imports
     from app.modules.core.models.core import Usuario
+
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Falta el token de acceso.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
     payload = decode_access_token(credentials.credentials)
     user_id: str = payload.get("sub")
@@ -132,3 +145,86 @@ async def get_current_user(
         )
 
     return usuario
+
+
+# ─── RBAC ────────────────────────────────────────────────────────────────────
+@dataclass(frozen=True)
+class Actor:
+    """Quién ejecuta la petición y desde dónde; lo consume la auditoría."""
+    usuario: Any  # app.modules.core.models.core.Usuario
+    ip: str | None
+
+
+def ip_cliente(request: Request) -> str | None:
+    """IP del cliente que origina la petición."""
+    return request.client.host if request.client else None
+
+
+async def get_actor(
+    request: Request,
+    usuario=Depends(get_current_user),
+) -> Actor:
+    """Dependencia: usuario autenticado + IP, sin chequeo de permisos."""
+    return Actor(usuario=usuario, ip=ip_cliente(request))
+
+
+async def tiene_permiso(db: AsyncSession, id_usuario: int, modulo: str, accion: str) -> bool:
+    """
+    True si el usuario tiene, por algún rol activo, el permiso activo (modulo, accion)
+    o si tiene el rol activo `administrador` (acceso total).
+    Ruta: core.usuario_rol → core.roles → core.rol_permiso → core.permisos.
+    """
+    from app.modules.core.models.core import Permiso, Rol, RolPermiso, UsuarioRol
+
+    roles_activos = (
+        select(UsuarioRol.id_rol)
+        .join(Rol, Rol.id_rol == UsuarioRol.id_rol)
+        .where(
+            UsuarioRol.id_usuario == id_usuario,
+            UsuarioRol.estado == "activo",
+            Rol.estado == "activo",
+        )
+    )
+    es_admin = exists(
+        roles_activos.where(Rol.nombre == ROL_ADMINISTRADOR)
+    )
+    permiso_por_rol = exists(
+        select(RolPermiso.id_rol_permiso)
+        .join(Permiso, Permiso.id_permiso == RolPermiso.id_permiso)
+        .where(
+            RolPermiso.id_rol.in_(roles_activos),
+            RolPermiso.estado == "activo",
+            Permiso.estado.is_(True),
+            Permiso.modulo == modulo,
+            Permiso.accion == accion,
+        )
+    )
+    return bool(await db.scalar(select(es_admin | permiso_por_rol)))
+
+
+def require_permission(modulo: str, accion: str):
+    """
+    Fábrica de dependencias RBAC. Uso: `actor: Actor = Depends(require_permission("core", "ver"))`.
+
+    - 401 si el token falta, es inválido o expiró (vía get_current_user).
+    - 403 si el usuario no tiene el permiso; el intento se audita como DENEGADO
+      en una transacción propia para que no se pierda con el rollback del request.
+    """
+    async def _dependencia(
+        request: Request,
+        actor: Actor = Depends(get_actor),
+        db: AsyncSession = Depends(get_db),
+    ) -> Actor:
+        if await tiene_permiso(db, actor.usuario.id_usuario, modulo, accion):
+            return actor
+        from app.middleware.audit_logging import registrar_denegado
+
+        await registrar_denegado(actor, modulo=modulo, recurso=request.url.path)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"No tiene permiso '{accion}' en el módulo '{modulo}'.",
+        )
+
+    # Marca usada por los tests para verificar que cada endpoint está protegido.
+    _dependencia.rbac = (modulo, accion)  # type: ignore[attr-defined]
+    return _dependencia

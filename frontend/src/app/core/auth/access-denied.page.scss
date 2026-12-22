@@ -1,0 +1,38 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  background: #f4f6fa;
+}
+
+.access-shell {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 24px;
+}
+
+.access-card {
+  width: min(100%, 520px);
+  padding: 36px;
+  border: 1px solid #e2e7ef;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 16px 48px rgb(28 47 80 / 9%);
+}
+
+.eyebrow {
+  color: #54657f;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+h1 {
+  color: #1d2b43;
+}
+
+p:not(.eyebrow) {
+  margin-bottom: 24px;
+  color: #627087;
+  line-height: 1.6;
+}

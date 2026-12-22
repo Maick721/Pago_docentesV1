@@ -1,51 +1,139 @@
-<section class="action-panel">
-  <div>
+<section class="action-panel" [class.action-panel-paid]="action() === 'paid'">
+  <header class="action-heading">
+    <span class="action-icon" aria-hidden="true">
+      {{
+        action() === 'ready'
+          ? '$'
+          : action() === 'approval'
+            ? '✓'
+            : action() === 'reject'
+              ? '↶'
+              : '↗'
+      }}
+    </span>
+    <div class="heading-copy">
     <p class="eyebrow">
       {{
         action() === 'ready'
-          ? 'MARCAR LISTO PARA PAGO'
+          ? 'PREPARAR PAGO'
           : action() === 'approval'
-            ? 'REGISTRAR APROBACIÓN MANUAL'
-            : 'CONFIRMAR PAGO'
+            ? 'APROBACIÓN'
+            : action() === 'reject'
+              ? 'RECHAZO'
+              : 'CONFIRMAR PAGO'
       }}
     </p>
-    <h2>{{ payment().docente }} · {{ payment().modulo }}</h2>
-    <p>
+    <h2>
       {{
         action() === 'ready'
-          ? 'Ingresa el monto para crear el registro de pago pendiente.'
+          ? 'Marcar listo para pago'
           : action() === 'approval'
-            ? 'La aprobación automática por correo aún no está conectada.'
-            : 'Confirma el pago y registra los datos del comprobante.'
+            ? 'Registrar aprobación'
+            : action() === 'reject'
+              ? 'Devolver a borrador'
+              : 'Confirmar pago'
+      }}
+    </h2>
+    <p class="payment-name">{{ payment().modulo }}</p>
+    <p class="payment-context">
+      {{ payment().docente }} · {{ payment().carrera }} · {{ payment().periodo_academico }}
+    </p>
+    <p class="action-description">
+      {{
+        action() === 'ready'
+          ? 'Ingresa el monto que se registrará como pago pendiente.'
+          : action() === 'approval'
+            ? 'Registra la aprobación recibida para este módulo.'
+            : action() === 'reject'
+              ? 'Explica el motivo para que el equipo financiero pueda corregir y reenviar el módulo.'
+              : 'Adjunta el comprobante y confirma los datos del pago realizado.'
       }}
     </p>
-  </div>
-  <form class="action-form" [formGroup]="form" (ngSubmit)="confirm()">
-    @if (action() === 'ready') {
-      <mat-form-field appearance="outline">
+    </div>
+  </header>
+  <form
+    class="action-form"
+    [class.action-form-single]="action() !== 'paid'"
+    [formGroup]="form"
+    (ngSubmit)="confirm()"
+  >
+    <div class="action-fields">
+      @if (action() === 'ready') {
+        <mat-form-field class="field-wide" appearance="outline">
         <mat-label>Monto a pagar (USD)</mat-label>
-        <input matInput type="number" min="0.01" step="0.01" formControlName="monto" />
+        <input matInput required type="number" min="0.01" step="0.01" formControlName="monto" />
+        @if (form.controls.monto.hasError('required') && form.controls.monto.touched) {
+          <mat-error>Ingresa el monto a pagar.</mat-error>
+        } @else if (form.controls.monto.hasError('min') && form.controls.monto.touched) {
+          <mat-error>El monto debe ser mayor que cero.</mat-error>
+        }
       </mat-form-field>
-    }
-    @if (action() === 'approval' || action() === 'paid') {
-      <mat-form-field appearance="outline">
-        <mat-label>Observación</mat-label>
-        <input matInput formControlName="observacion" />
-      </mat-form-field>
-    }
-    @if (action() === 'paid') {
-      <mat-form-field appearance="outline">
-        <mat-label>Número de factura</mat-label>
-        <input matInput formControlName="numero_factura" />
-      </mat-form-field>
-      <mat-form-field appearance="outline">
-        <mat-label>Número de comprobante</mat-label>
-        <input matInput formControlName="numero_comprobante" />
-      </mat-form-field>
-    }
-    <button mat-flat-button color="primary" type="submit">
-      Confirmar
-    </button>
-    <button mat-button type="button" (click)="cancelled.emit()">Cancelar</button>
+      }
+      @if (action() === 'approval') {
+        <mat-form-field class="field-wide" appearance="outline">
+          <mat-label>Observación (opcional)</mat-label>
+          <textarea matInput rows="3" formControlName="observacion"></textarea>
+          <mat-hint>Agrega una referencia útil para el seguimiento.</mat-hint>
+        </mat-form-field>
+      }
+      @if (action() === 'reject') {
+        <mat-form-field class="field-wide" appearance="outline">
+          <mat-label>Motivo del rechazo</mat-label>
+          <textarea
+            matInput
+            required
+            rows="3"
+            maxlength="1000"
+            formControlName="motivo"
+            placeholder="Describe qué se debe corregir"
+          ></textarea>
+          @if (form.controls.motivo.hasError('required') && form.controls.motivo.touched) {
+            <mat-error>Escribe el motivo del rechazo.</mat-error>
+          }
+        </mat-form-field>
+      }
+      @if (action() === 'paid') {
+        <mat-form-field class="field-wide" appearance="outline">
+          <mat-label>Observación (opcional)</mat-label>
+          <textarea matInput rows="2" formControlName="observacion"></textarea>
+        </mat-form-field>
+        <div class="receipt-input field-wide">
+          <label for="payment-receipt">Comprobante de pago</label>
+          <input
+            id="payment-receipt"
+            type="file"
+            accept=".pdf,.png,.jpg,.jpeg,.webp"
+            aria-label="Seleccionar comprobante de pago"
+            (change)="selectReceipt($event)"
+          />
+          <span class="field-hint">PDF, PNG, JPG o WebP · máximo 10 MB</span>
+          @if (receiptError) {
+            <span class="receipt-error" role="alert">{{ receiptError }}</span>
+          }
+        </div>
+        <mat-form-field appearance="outline">
+          <mat-label>Número de factura</mat-label>
+          <input matInput formControlName="numero_factura" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Número de comprobante</mat-label>
+          <input matInput formControlName="numero_comprobante" />
+        </mat-form-field>
+      }
+    </div>
+    <footer class="form-actions">
+      <button mat-button type="button" (click)="cancelled.emit()">Cancelar</button>
+      <button mat-flat-button color="primary" type="submit">
+        {{
+          action() === 'ready'
+            ? 'Guardar monto'
+            : action() === 'approval'
+              ? 'Registrar aprobación'
+              : action() === 'reject'
+                ? 'Confirmar rechazo'
+                : 'Confirmar pago'
+        }}
+      </button>
+    </footer>
   </form>
 </section>

@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, output, signal, ViewChild } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -35,12 +35,28 @@ import { PaymentsService } from '../../services/payments.service';
 export class PaymentCreateFormComponent {
   readonly form = input.required<PaymentCreateForm>();
   readonly lookups = input.required<PaymentLookups>();
+  readonly editingId = input<number | null>(null);
   readonly saving = signal(false);
+  readonly validationAttempted = signal(false);
   readonly started = output<void>();
-  readonly created = output<void>();
+  readonly saved = output<void>();
   readonly failed = output<string>();
   readonly cancelled = output<void>();
   private readonly api = inject(PaymentsService);
+  @ViewChild('paymentFormElement') private paymentFormElement?: ElementRef<HTMLFormElement>;
+
+  readonly requiredFieldLabels = [
+    { control: 'id_docente', label: 'Docente' },
+    { control: 'modulo', label: 'Módulo' },
+    { control: 'id_carrera', label: 'Carrera' },
+    { control: 'id_periodo', label: 'Periodo académico' },
+    { control: 'fecha_inicio', label: 'Fecha de inicio' },
+    { control: 'fecha_fin', label: 'Fecha de fin' },
+  ] as const;
+  missingRequiredFields() {
+    const form = this.form();
+    return this.requiredFieldLabels.filter(({ control }) => form.controls[control].hasError('required'));
+  }
 
   readonly careerGroups = computed(() => {
     const groups = new Map<string, PaymentLookups['carreras']>();
@@ -51,13 +67,16 @@ export class PaymentCreateFormComponent {
     return [...groups.entries()].map(([name, careers]) => ({ name, careers }));
   });
 
-  createPayment(): void {
+  savePayment(): void {
     const form = this.form();
     if (form.invalid || this.saving()) {
       form.markAllAsTouched();
+      this.validationAttempted.set(true);
+      this.focusFirstInvalidField(form);
       return;
     }
 
+    this.validationAttempted.set(false);
     this.saving.set(true);
     this.started.emit();
     const values = form.getRawValue();
@@ -129,11 +148,15 @@ export class PaymentCreateFormComponent {
       contrato: optionalText(values.contrato),
       datos_modelo: details,
     };
-    this.api.createPayment(payment).subscribe({
+    const editingId = this.editingId();
+    const request = editingId === null
+      ? this.api.createPayment(payment)
+      : this.api.updatePayment(editingId, payment);
+    request.subscribe({
       next: () => {
         form.reset();
         this.saving.set(false);
-        this.created.emit();
+        this.saved.emit();
       },
       error: (error: { error?: { detail?: string } }) => {
         this.failed.emit(error.error?.detail ?? 'No se pudo crear el registro.');
@@ -148,5 +171,19 @@ export class PaymentCreateFormComponent {
       return;
     }
     input.focus();
+  }
+
+  focusField(controlName: string): void {
+    const field = this.paymentFormElement?.nativeElement.querySelector<HTMLElement>(
+      `[formControlName="${controlName}"]`,
+    );
+    field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    field?.focus();
+  }
+
+  private focusFirstInvalidField(form: PaymentCreateForm): void {
+    const invalidControl = Object.entries(form.controls).find(([, control]) => control.invalid)?.[0];
+    const controlName = invalidControl ?? (form.hasError('invalidDateRange') ? 'fecha_fin' : null);
+    if (controlName) this.focusField(controlName);
   }
 }

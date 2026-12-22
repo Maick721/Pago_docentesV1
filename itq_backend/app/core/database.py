@@ -53,3 +53,9 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             raise
         finally:
             await session.close()
+
+
+get_db_session = get_db
+
+
+get_db_session = get_db

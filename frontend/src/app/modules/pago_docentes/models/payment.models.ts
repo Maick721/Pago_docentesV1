@@ -75,6 +75,7 @@ export interface TeacherPayment {
   listo_atrasado: boolean;
   numero_factura: string | null;
   numero_comprobante: string | null;
+  archivo_comprobante: string | null;
 }
 
 export interface PaymentDraft {

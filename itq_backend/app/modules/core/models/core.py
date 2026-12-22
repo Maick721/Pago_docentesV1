@@ -1,8 +1,8 @@
 """
 app/modules/core/models/core.py
 Modelos SQLAlchemy 2.0 para el esquema 'core':
-  - Persona, Usuario, Rol, UsuarioRol, Auditoria
-  - Permiso, Modulo, Unidad, Estudiante, Empleado, CatalogoAcademico
+  - Persona, Usuario, Rol, UsuarioRol, Auditoria, Notificacion
+  - Permiso, RolPermiso, Modulo, Unidad, Estudiante, Empleado, CatalogoAcademico
   - AcademicProgram, AcademicPeriod, Campus, AcademicModality, AcademicParallel
 """
 from datetime import datetime
@@ -113,7 +113,8 @@ class UsuarioRol(Base):
 
     # Relaciones
     usuario: Mapped[Usuario] = relationship(back_populates="roles")
-    rol: Mapped[Rol] = relationship(back_populates="asignaciones")
+    # selectin: las respuestas serializan el rol anidado y en async no hay lazy-load.
+    rol: Mapped[Rol] = relationship(back_populates="asignaciones", lazy="selectin")
 
     def __repr__(self) -> str:
         return f"<UsuarioRol(usuario={self.id_usuario}, rol={self.id_rol})>"
@@ -158,11 +159,32 @@ class Permiso(Base):
     id_permiso: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     nombre: Mapped[str] = mapped_column(String(100), nullable=False)
     descripcion: Mapped[str | None] = mapped_column(Text, nullable=True)
+    modulo: Mapped[str | None] = mapped_column(String(100), nullable=True)
     accion: Mapped[str | None] = mapped_column(String(100), nullable=True)
     estado: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
     def __repr__(self) -> str:
-        return f"<Permiso(id={self.id_permiso}, nombre={self.nombre})>"
+        return f"<Permiso(id={self.id_permiso}, modulo={self.modulo}, accion={self.accion})>"
+
+
+class RolPermiso(Base):
+    """
+    core.rol_permiso — Asignación M:N de permisos a roles (RBAC).
+    """
+    __tablename__ = "rol_permiso"
+    __table_args__ = {"schema": "core"}
+
+    id_rol_permiso: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id_rol: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("core.roles.id_rol", ondelete="CASCADE"), nullable=False
+    )
+    id_permiso: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("core.permisos.id_permiso", ondelete="CASCADE"), nullable=False
+    )
+    estado: Mapped[str] = mapped_column(String(20), nullable=False, default="activo")
+
+    def __repr__(self) -> str:
+        return f"<RolPermiso(rol={self.id_rol}, permiso={self.id_permiso})>"
 
 
 # ─── Modulos ───────────────────────────────────────────────────────────────────
@@ -370,3 +392,25 @@ class AcademicParallel(Base):
 
     def __repr__(self) -> str:
         return f"<AcademicParallel(id={self.id_parallel}, codigo={self.codigo}, nombre={self.nombre})>"
+
+
+class Notificacion(Base):
+    """
+    core.notificaciones — Notificaciones internas por usuario (RF-CORE-06).
+    """
+    __tablename__ = "notificaciones"
+    __table_args__ = {"schema": "core"}
+
+    id_notificacion: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id_destinatario: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("core.usuarios.id_usuario", ondelete="CASCADE"), nullable=False
+    )
+    tipo: Mapped[str] = mapped_column(String(50), nullable=False)
+    mensaje: Mapped[str] = mapped_column(Text, nullable=False)
+    leida: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    def __repr__(self) -> str:
+        return f"<Notificacion(id={self.id_notificacion}, destinatario={self.id_destinatario})>"

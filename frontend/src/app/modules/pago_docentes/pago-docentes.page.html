@@ -6,7 +6,8 @@
   <span class="toolbar-divider" aria-hidden="true"></span>
   <span class="workspace-label">Área financiera</span>
   <span class="toolbar-spacer"></span>
-  <span class="user-label">Gestión de pagos docentes</span>
+  <span class="user-label">{{ auth.currentUser()?.nombre_usuario }}</span>
+  <button mat-button type="button" (click)="logout()">Cerrar sesión</button>
 </mat-toolbar>
 
 <main class="dashboard">
@@ -18,16 +19,19 @@
         Registra módulos, controla aprobaciones y consulta el estado de pago por docente.
       </p>
     </div>
-    <div class="heading-controls">
-      <button
-        mat-flat-button
-        color="primary"
-        type="button"
-        (click)="showCreateForm.set(!showCreateForm())"
-      >
-        {{ showCreateForm() ? 'Cancelar' : 'Registrar módulo' }}
-      </button>
-    </div>
+    @if (auth.hasPaymentPermission('cargar_modulos')) {
+      <div class="heading-controls">
+        <button
+          mat-flat-button
+          color="primary"
+          type="button"
+          [disabled]="loadingEdit()"
+          (click)="toggleCreateForm()"
+        >
+          {{ showCreateForm() ? 'Cancelar' : 'Registrar módulo' }}
+        </button>
+      </div>
+    }
   </header>
 
   @if (error()) {
@@ -49,26 +53,39 @@
       <strong>Umbral de alertas</strong>
       <p>Aplica a pagos aprobados sin pagar y pagos listos sin aprobar.</p>
     </div>
-    <form class="threshold-form" [formGroup]="thresholdForm" (ngSubmit)="saveThreshold()">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>Umbral</mat-label>
-        <input matInput type="number" min="1" max="365" formControlName="valor" />
-      </mat-form-field>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>Unidad</mat-label>
-        <mat-select formControlName="unidad">
-          <mat-option value="DIAS">Días</mat-option>
-          <mat-option value="MESES">Meses</mat-option>
-        </mat-select>
-      </mat-form-field>
-      <button
-        mat-stroked-button
-        type="submit"
-        [disabled]="thresholdForm.invalid"
-      >
-        Guardar umbral
-      </button>
-    </form>
+    @if (auth.hasPaymentPermission('configurar_umbral_mora')) {
+      <form class="threshold-form" [formGroup]="thresholdForm" (ngSubmit)="saveThreshold()">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Umbral</mat-label>
+          <input matInput required type="number" min="1" max="365" formControlName="valor" />
+          @if (thresholdForm.controls.valor.hasError('required') && thresholdForm.controls.valor.touched) {
+            <mat-error>Ingresa un umbral.</mat-error>
+          } @else if (thresholdForm.controls.valor.hasError('min') && thresholdForm.controls.valor.touched) {
+            <mat-error>El umbral debe ser al menos 1.</mat-error>
+          } @else if (thresholdForm.controls.valor.hasError('max') && thresholdForm.controls.valor.touched) {
+            <mat-error>El umbral no puede superar 365.</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Unidad</mat-label>
+          <mat-select required formControlName="unidad">
+            <mat-option value="DIAS">Días</mat-option>
+            <mat-option value="MESES">Meses</mat-option>
+          </mat-select>
+          @if (thresholdForm.controls.unidad.hasError('required') && thresholdForm.controls.unidad.touched) {
+            <mat-error>Selecciona una unidad.</mat-error>
+          }
+        </mat-form-field>
+        <button
+          mat-stroked-button
+          type="submit"
+        >
+          Guardar umbral
+        </button>
+      </form>
+    } @else {
+      <strong>{{ threshold() }} {{ thresholdUnit() === 'DIAS' ? 'días' : 'meses' }}</strong>
+    }
   </section>
 
   @if (showCreateForm()) {
@@ -77,21 +94,9 @@
         [form]="createForm"
         [lookups]="lookups()"
         (started)="paymentSubmissionStarted()"
-        (created)="paymentCreated()"
+        (saved)="paymentSaved()"
         (failed)="error.set($event)"
-        (cancelled)="showCreateForm.set(false)"
-      />
-    }
-  }
-
-  @defer (when selectedAction()) {
-    @if (selectedAction(); as selected) {
-      <app-payment-action
-        [payment]="selected.payment"
-        [action]="selected.action"
-        (cancelled)="cancelAction()"
-        (completed)="paymentActionCompleted($event)"
-        (failed)="error.set($event)"
+        (cancelled)="cancelForm()"
       />
     }
   }
@@ -135,6 +140,7 @@
           <mat-option value="listo">Listo para pago</mat-option>
           <mat-option value="aprobado">Por pagar</mat-option>
           <mat-option value="pagado">Pagado</mat-option>
+          <mat-option value="anulado">Anulado</mat-option>
         </mat-select>
       </mat-form-field>
     </form>
@@ -145,12 +151,21 @@
       [total]="total()"
       [page]="page()"
       [pageSize]="pageSize"
-      [expandedHistory]="expandedHistory()"
-      [expandedDetails]="expandedDetails()"
-      [history]="history()"
+      [canEditModules]="auth.hasPaymentPermission('cargar_modulos')"
+      [canDeleteModules]="auth.hasPaymentPermission('cargar_modulos')"
+      [canMarkReady]="auth.hasPaymentPermission('marcar_listo')"
+      [canApprovePayments]="auth.hasPaymentPermission('aprobar_pago')"
+      [canRejectPayments]="auth.hasPaymentPermission('rechazar_pago')"
+      [canCompletePayments]="
+        auth.hasPaymentPermission('marcar_pagado')
+        && auth.hasPaymentPermission('subir_comprobante')
+      "
       (actionRequested)="beginAction($event.payment, $event.action)"
-      (detailsToggled)="toggleDetails($event)"
-      (historyToggled)="toggleHistory($event)"
+      (editRequested)="beginEdit($event)"
+      (deleteRequested)="beginDelete($event)"
+      (receiptRequested)="downloadReceipt($event)"
+      (detailsRequested)="openDetails($event)"
+      (historyRequested)="openHistory($event)"
       (pageChanged)="changePage($event)"
     />
   </section>

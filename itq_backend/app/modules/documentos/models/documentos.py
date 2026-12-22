@@ -1,7 +1,7 @@
 """
 app/modules/documentos/models/documentos.py
 Modelos SQLAlchemy para gestión documental transversal:
-  FILE_ASSET, DOCUMENT, DOCUMENT_VERSION, DOCUMENT_REVIEW
+  FILE_ASSET, DOCUMENT, DOCUMENT_VERSION, DOCUMENT_REVIEW, DOCUMENT_OBSERVATION
 Estos modelos son utilizados por múltiples módulos del sistema.
 """
 from datetime import datetime
@@ -73,6 +73,8 @@ class Document(Base):
     fecha_actualizacion: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, onupdate=func.now()
     )
+    # Baja lógica (RNF-13): los documentos nunca se borran físicamente.
+    activo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
     # Relaciones
     versiones: Mapped[list["DocumentVersion"]] = relationship(
@@ -140,3 +142,32 @@ class DocumentReview(Base):
 
     def __repr__(self) -> str:
         return f"<DocumentReview(doc={self.id_document}, revisor={self.id_revisor}, resultado={self.resultado})>"
+
+
+class DocumentObservation(Base):
+    """
+    docs.document_observations — Observaciones de un revisor sobre un documento
+    (y opcionalmente sobre una versión concreta). Estados: abierta → resuelta.
+    """
+    __tablename__ = "document_observations"
+    __table_args__ = {"schema": "docs"}
+
+    id_observation: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id_document: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("docs.documents.id_document", ondelete="RESTRICT"), nullable=False
+    )
+    id_version: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("docs.document_versions.id_version", ondelete="RESTRICT"), nullable=True
+    )
+    id_revisor: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("core.usuarios.id_usuario", ondelete="RESTRICT"), nullable=False
+    )
+    texto: Mapped[str] = mapped_column(Text, nullable=False)
+    estado: Mapped[str] = mapped_column(String(20), nullable=False, default="abierta")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    def __repr__(self) -> str:
+        return f"<DocumentObservation(id={self.id_observation}, doc={self.id_document}, estado={self.estado})>"

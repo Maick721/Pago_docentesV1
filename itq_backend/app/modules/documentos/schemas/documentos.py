@@ -1,7 +1,7 @@
 """
 app/modules/documentos/schemas/documentos.py
 DTOs Pydantic v2 para gestión documental transversal (RF-CORE-07):
-FileAsset, Document, DocumentVersion, DocumentReview.
+FileAsset, Document, DocumentVersion, DocumentReview, DocumentObservation.
 """
 from datetime import datetime
 from typing import Optional
@@ -65,6 +65,7 @@ class DocumentUpdate(BaseModel):
 class DocumentOut(DocumentBase):
     """DTO de respuesta de un documento."""
     id_document: int
+    activo: bool = True
     fecha_creacion: datetime
     fecha_actualizacion: Optional[datetime] = None
 
@@ -114,5 +115,27 @@ class DocumentReviewOut(DocumentReviewBase):
     """DTO de respuesta de una revisión."""
     id_review: int
     fecha_revision: datetime
+
+    model_config = {"from_attributes": True}
+
+
+# ─── DocumentObservation ───────────────────────────────────────────────────────
+
+class ObservacionCreate(BaseModel):
+    """DTO para registrar una observación. El revisor es el usuario autenticado."""
+    texto: str = Field(..., min_length=1)
+    id_version: Optional[int] = None
+
+
+class ObservacionOut(BaseModel):
+    """DTO de respuesta de una observación."""
+    id_observation: int
+    id_document: int
+    id_version: Optional[int] = None
+    id_revisor: int
+    texto: str
+    estado: str
+    created_at: datetime
+    resolved_at: Optional[datetime] = None
 
     model_config = {"from_attributes": True}

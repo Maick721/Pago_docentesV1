@@ -1,10 +1,10 @@
-"""
-scripts/create_schemas.sql
-Script SQL de inicialización de esquemas de base de datos para ITQ Conecta.
-
-Ejecutar en PostgreSQL ANTES de correr las migraciones de Alembic:
-  psql -U postgres -d itq_db -f scripts/create_schemas.sql
-"""
+-- scripts/create_schemas.sql
+-- Script SQL de inicialización de esquemas de base de datos para ITQ Conecta.
+-- Es idempotente: puede re-ejecutarse sobre una base existente para aplicar
+-- los cambios posteriores viven en scripts/migrations/ (aplicar en orden).
+--
+-- Ejecutar en PostgreSQL:
+--   psql -U postgres -d itq_db -f scripts/create_schemas.sql
 
 -- ─── Crear esquemas ─────────────────────────────────────────────────────────
 CREATE SCHEMA IF NOT EXISTS core;
@@ -78,7 +78,6 @@ CREATE TABLE IF NOT EXISTS core.permisos (
     accion       VARCHAR(100),
     estado       BOOLEAN
 );
-
 -- MODULOS
 CREATE TABLE IF NOT EXISTS core.modulos (
     id_modulo    BIGSERIAL PRIMARY KEY,
@@ -283,7 +282,7 @@ INSERT INTO core.roles (nombre, descripcion) VALUES
     ('consultor',      'Acceso de solo lectura')
 ON CONFLICT (nombre) DO NOTHING;
 
--- Usuario administrador inicial (contraseña: Admin@ITQ2026)
+-- Usuario administrador inicial. Su contraseña se define en el despliegue (scripts/seed_admin.py).
 -- Hash generado con bcrypt rounds=12
 INSERT INTO core.usuarios (nombre_usuario, correo_institucional, contrasena_hash, estado)
 VALUES (
